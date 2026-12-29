@@ -27,7 +27,9 @@ class AnnotationComplexity:
             if edit["existing_violations"] == "block":
                 findings += [finding for finding, _ in after]
             else:
-                before = _analyze(path, vcs.committed_content(ctx.project_dir, path), edit)
+                before = _analyze(
+                    path, vcs.committed_content(ctx.project_dir, path, ctx.base), edit
+                )
                 findings += new_only(after, before)
         return findings
 

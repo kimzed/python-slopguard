@@ -1,13 +1,13 @@
-def used():
+def used() -> int:
     return 1
 
 
-def unused_helper():
+def unused_helper() -> int:
     return 2
 
 
 @route("/x")
-def handler():
+def handler() -> int:
     return 3
 
 

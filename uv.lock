@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.11"
 
 [[package]]
@@ -48,6 +48,17 @@ wheels = [
 ]
 
 [[package]]
+name = "pyscn"
+version = "1.35.0"
+source = { registry = "https://pypi.org/simple" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/d8/2e/3cec07a2d47226bc22841d3e1bc20709a514468a79bcf3587393c69168f2/pyscn-1.35.0-py3-none-macosx_11_0_arm64.whl", hash = "sha256:2b6c3bc894d86d653f2d87b1aeda2fca60073e87e76c3437683364e90181415b", size = 10538373, upload-time = "2026-12-27T07:46:20.529Z" },
+    { url = "https://files.pythonhosted.org/packages/53/5c/2ebcad2e0182c2872c37d1f926c02a7003c0213ecebf947eb10834665be8/pyscn-1.35.0-py3-none-manylinux_2_34_aarch64.whl", hash = "sha256:3638b6c9cb54e023cf0abfa37545f47ec1c515b82340b3423e255593ca5f101f", size = 10355022, upload-time = "2026-12-27T07:46:22.641Z" },
+    { url = "https://files.pythonhosted.org/packages/f5/6b/77b66b86e7efb081d1b4b2970d2aaa949bcd1ced9007006cd1c65b9d22e7/pyscn-1.35.0-py3-none-manylinux_2_34_x86_64.whl", hash = "sha256:70c831ae6b571417a654fba69f7327bb1eadae6f52e7fc7682f4b015882de337", size = 11543755, upload-time = "2026-12-27T07:46:25.113Z" },
+    { url = "https://files.pythonhosted.org/packages/f3/07/733f2d4650826921f533198e8f1fe06b5148ff9433a3c23c4869bf1d0d6a/pyscn-1.35.0-py3-none-win_amd64.whl", hash = "sha256:03860145fa891ade7df7dcf0c49796b534cf55751f005256446e7cf177c3c98e", size = 12374040, upload-time = "2026-12-27T07:46:27.201Z" },
+]
+
+[[package]]
 name = "pytest"
 version = "9.1.1"
 source = { registry = "https://pypi.org/simple" }
@@ -93,6 +104,7 @@ name = "slopguard"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
+    { name = "pyscn", marker = "platform_machine == 'arm64' and sys_platform == 'darwin' or (platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' or platform_machine == 'AMD64' and sys_platform == 'win32'" },
     { name = "ruff" },
     { name = "vulture" },
 ]
@@ -104,6 +116,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "pyscn", marker = "platform_machine == 'arm64' and sys_platform == 'darwin' or (platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' or platform_machine == 'AMD64' and sys_platform == 'win32'", specifier = "==1.35.0" },
     { name = "ruff", specifier = "==0.16.9" },
     { name = "vulture", specifier = "==2.16" },
 ]

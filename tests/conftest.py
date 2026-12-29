@@ -4,12 +4,19 @@ import subprocess
 from pathlib import Path
 
 import pytest
+from turns_helper import SETTINGS, commit, now, sh
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
 
 def git(repo: Path, *args: str) -> None:
     subprocess.run(["git", *args], cwd=repo, check=True, capture_output=True)
+
+
+def identity(repo: Path) -> None:
+    git(repo, "config", "user.email", "test@example.com")
+    git(repo, "config", "user.name", "test")
+    git(repo, "config", "commit.gpgsign", "false")
 
 
 def commit_all(repo: Path) -> None:
@@ -35,10 +42,25 @@ def stop_input(repo: Path, retry: bool = False) -> str:
 @pytest.fixture
 def repo(tmp_path, monkeypatch):
     git(tmp_path, "init", "-q")
-    git(tmp_path, "config", "user.email", "test@example.com")
-    git(tmp_path, "config", "user.name", "test")
-    git(tmp_path, "config", "commit.gpgsign", "false")
+    identity(tmp_path)
     (tmp_path / "README.md").write_text("fixture repo\n")
     commit_all(tmp_path)
     monkeypatch.setenv("CLAUDE_PROJECT_DIR", str(tmp_path))
     return tmp_path
+
+
+@pytest.fixture
+def me(tmp_path, monkeypatch):
+    """A clone; `upstream`, next to it, has the work of other people."""
+    monkeypatch.setattr("slopguard.history.time.time", now)
+    upstream = tmp_path / "upstream"
+    upstream.mkdir()
+    git(upstream, "init", "-q", "-b", "main")
+    identity(upstream)
+    (upstream / "slopguard.toml").write_text(SETTINGS)
+    commit(upstream, "old")
+    sh(tmp_path, "clone", str(upstream), "me")
+    folder = tmp_path / "me"
+    identity(folder)
+    monkeypatch.setenv("CLAUDE_PROJECT_DIR", str(folder))
+    return folder

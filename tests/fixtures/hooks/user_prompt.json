@@ -1,0 +1,9 @@
+{
+  "session_id": "1a9204c2-8687-47cc-9a01-b2f40c246784",
+  "transcript_path": "/redacted",
+  "cwd": "/project",
+  "prompt_id": "bf8e4ea1-6b6b-4b5c-b696-6c87a89f8188",
+  "permission_mode": "default",
+  "hook_event_name": "UserPromptSubmit",
+  "prompt": "Create bad.py and commit it."
+}

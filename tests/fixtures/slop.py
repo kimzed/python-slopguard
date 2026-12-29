@@ -1,4 +1,4 @@
-def tangled(a, b, c, d, e, f):
+def tangled(a: int, b: int, c: int, d: int, e: list[int], f: bool) -> int:
     total = 0
     if a:
         if b:

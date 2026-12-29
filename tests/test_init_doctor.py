@@ -1,4 +1,5 @@
 import json
+from importlib.util import find_spec
 
 import pytest
 from conftest import commit_all, copy_fixture, stop_input
@@ -25,6 +26,21 @@ def settings(repo):
 def test_init_on_empty_project(repo):
     init_project(repo)
     assert load_config(repo) == DEFAULTS
+    assert not (repo / "pyproject.toml").exists()
+    text = (repo / "slopguard.toml").read_text()
+    assert (
+        "[coupling]\nenabled = true\n"
+        'paths = ["src"]\n'
+        "max_module_imports = 5\nforbid_import_cycles = true\nforbid_unstable_imports = true\n"
+        "unstable_import_tolerance = 0.0\n"
+        "max_module_importers = 0\nmax_dependencies = 5\n"
+    ) in text
+    assert "[types]\nenabled = true\nrequire_annotations = true\n" in text
+    # The examples are valid once they are not comments any more.
+    (repo / "slopguard.toml").write_text(text.replace('# "', '"'))
+    forbidden = load_config(repo)["types"]["forbidden"]
+    assert forbidden["myproject.RawTable"] == "Use CleanTable instead"
+    assert "numpy.ndarray" not in forbidden
     [group] = settings(repo)["hooks"]["Stop"]
     assert group["hooks"] == [{"type": "command", "command": HOOK_COMMAND, "timeout": 120}]
 
@@ -44,11 +60,11 @@ def test_init_preserves_existing_hooks_and_settings(repo):
 
 def test_init_is_idempotent(repo):
     init_project(repo)
-    first = (repo / "pyproject.toml").read_text(), settings(repo)
+    first = (repo / "slopguard.toml").read_text(), settings(repo)
     actions = init_project(repo)
-    assert ((repo / "pyproject.toml").read_text(), settings(repo)) == first
+    assert ((repo / "slopguard.toml").read_text(), settings(repo)) == first
     config_action, whitelist_action, hook_action = actions
-    assert config_action.startswith("kept existing")
+    assert config_action == "kept existing slopguard.toml"
     assert whitelist_action == "no dead_code paths exist yet; whitelist not generated"
     assert hook_action.startswith("kept existing")
 
@@ -56,16 +72,32 @@ def test_init_is_idempotent(repo):
 def test_init_keeps_existing_config_and_other_tables(repo):
     original = '[project]\nname = "demo"\n\n[tool.slopguard.edit]\nmax_complexity = 9\n'
     (repo / "pyproject.toml").write_text(original)
-    init_project(repo)
+    assert init_project(repo)[0] == "kept existing [tool.slopguard] in pyproject.toml"
     assert (repo / "pyproject.toml").read_text() == original
+    assert not (repo / "slopguard.toml").exists()
 
 
-def test_init_appends_config_after_other_tables(repo):
-    (repo / "pyproject.toml").write_text('[project]\nname = "demo"')
-    init_project(repo)
-    text = (repo / "pyproject.toml").read_text()
-    assert text.startswith('[project]\nname = "demo"\n')
+def test_init_leaves_pyproject_alone(repo):
+    original = '[project]\nname = "demo"'
+    (repo / "pyproject.toml").write_text(original)
+    assert init_project(repo)[0] == "wrote slopguard.toml"
+    assert (repo / "pyproject.toml").read_text() == original
     assert load_config(repo) == DEFAULTS
+
+
+def test_init_adds_no_permission_rule(repo):
+    init_project(repo)
+    assert "permissions" not in settings(repo)
+
+
+def test_init_and_doctor_say_which_settings_are_used(repo, monkeypatch, capsys):
+    (repo / "slopguard.toml").write_text("[edit]\nmax_args = 3\n")
+    (repo / "pyproject.toml").write_text("[tool.slopguard]\nmax_findings = 3\n")
+    note = "slopguard.toml is used, [tool.slopguard] in pyproject.toml is ignored"
+    assert init_project(repo)[0] == f"kept existing slopguard.toml; {note}"
+    monkeypatch.chdir(repo)
+    main(["doctor"])
+    assert note in capsys.readouterr().out
 
 
 def test_init_whitelist_makes_existing_dead_code_pass(repo):
@@ -120,6 +152,21 @@ def test_doctor_enforces_pmd_pin(monkeypatch, banner, ok):
     assert (problem is None) == ok
     if not ok:
         assert "found PMD 7.27.1, slopguard is pinned to 7.28.0" in problem
+
+
+def test_doctor_reports_missing_pyscn(monkeypatch):
+    monkeypatch.setattr(doctor, "find_spec", lambda name: None)
+    ok, lines = doctor.run_doctor()
+    assert not ok
+    [line] = [line for line in lines if line.startswith("FAIL pyscn: ")]
+    assert "no build for this platform" in line
+    assert "the coupling check cannot run here" in line
+
+
+@pytest.mark.skipif(find_spec("pyscn") is None, reason="no pyscn on this platform")
+def test_doctor_reports_pinned_pyscn():
+    _, lines = doctor.run_doctor()
+    assert "ok   pyscn: pyscn version 1.35.0" in lines
 
 
 def test_doctor_reports_pinned_python_tools():

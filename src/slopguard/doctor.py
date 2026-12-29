@@ -5,9 +5,11 @@ import re
 import shutil
 import subprocess
 import sys
+from importlib.util import find_spec
 
 from ruff import find_ruff_bin
 
+from slopguard.checks.coupling_measures import PYSCN, PYSCN_MISSING
 from slopguard.checks.pmd_cpd import PMD_DOWNLOAD, PMD_VERSION
 
 
@@ -16,6 +18,7 @@ def run_doctor() -> tuple[bool, list[str]]:
     results = [
         ("ruff", _first_line([os.fsdecode(find_ruff_bin()), "--version"]), None),
         ("vulture", _first_line([sys.executable, "-m", "vulture", "--version"]), None),
+        _pyscn(),
         _java(),
         _pmd(),
     ]
@@ -28,6 +31,12 @@ def run_doctor() -> tuple[bool, list[str]]:
         else:
             lines.append(f"ok   {name}: {version}")
     return ok, lines
+
+
+def _pyscn() -> tuple[str, str | None, str | None]:
+    if find_spec("pyscn") is None:
+        return "pyscn", None, f"{PYSCN_MISSING}; the coupling check cannot run here"
+    return "pyscn", _first_line([*PYSCN, "--version"]), None
 
 
 def _java() -> tuple[str, str | None, str | None]:

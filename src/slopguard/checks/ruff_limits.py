@@ -32,20 +32,20 @@ class RuffLimits:
         after = _lint(ctx, ctx.project_dir, targets)
         if ctx.config["edit"]["existing_violations"] == "block":
             return [finding for finding, _ in after]
-        return new_only(after, _lint_committed(ctx, targets))
+        return new_only(after, _lint_before(ctx, targets))
 
 
-def _lint_committed(ctx: Context, targets: list[str]) -> list[tuple[Finding, Key]]:
+def _lint_before(ctx: Context, targets: list[str]) -> list[tuple[Finding, Key]]:
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
-        committed = []
+        earlier = []
         for path in targets:
-            content = vcs.committed_content(ctx.project_dir, path)
+            content = vcs.committed_content(ctx.project_dir, path, ctx.base)
             if content:
                 (root / path).parent.mkdir(parents=True, exist_ok=True)
                 (root / path).write_text(content, encoding="utf-8")
-                committed.append(path)
-        return _lint(ctx, root, committed) if committed else []
+                earlier.append(path)
+        return _lint(ctx, root, earlier) if earlier else []
 
 
 def _lint(ctx: Context, root: Path, paths: list[str]) -> list[tuple[Finding, Key]]:

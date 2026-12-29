@@ -1,4 +1,4 @@
-def process(records, threshold):
+def process(records: list[dict], threshold: int) -> list[dict]:
     result = []
     for record in records:
         if record.get("status") == "active" and record.get("score", 0) > threshold:

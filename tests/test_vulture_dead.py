@@ -3,6 +3,7 @@ import sys
 
 from conftest import FIXTURES, copy_fixture, stop_input
 
+from slopguard.checks import vulture_dead
 from slopguard.checks.base import Context
 from slopguard.checks.vulture_dead import VultureDead, _parse
 from slopguard.config import load_config
@@ -72,15 +73,13 @@ def test_excluded_paths_are_skipped(repo):
     assert run(repo) == []
 
 
-def test_tool_error_is_not_a_finding(repo):
+def test_tool_error_is_not_a_finding(repo, monkeypatch):
     copy_fixture("dead.py", repo, "src/app.py")
-    (repo / "pyproject.toml").write_text("[tool.slopguard.dead_code]\nmin_confidence = 900\n")
+    crash = "import sys; sys.exit('boom')"
+    monkeypatch.setattr(vulture_dead, "VULTURE", [sys.executable, "-c", crash])
     outcome = run_stop(stop_input(repo))
     assert outcome.exit_code == 0
-    assert (
-        "dead_code failed, not blocking: vulture exited 1: ValueError: min_confidence must be between 0 and 100."
-        in outcome.stderr
-    )
+    assert "dead_code failed: vulture exited 1: boom (not blocking)" in outcome.stderr
 
 
 def test_dead_code_blocks_stop(repo):

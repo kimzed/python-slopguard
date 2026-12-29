@@ -3,7 +3,7 @@ import sys
 
 from conftest import copy_fixture, stop_input
 
-from slopguard import hooks
+from slopguard import review
 from slopguard.checks import ruff_limits
 from slopguard.hooks import run_stop
 
@@ -24,7 +24,9 @@ def test_clean_change_allows_stop(repo):
 
 def test_no_python_change_exits_without_running_checks(repo, monkeypatch):
     (repo / "README.md").write_text("changed\n")
-    monkeypatch.setattr(hooks, "_run_checks", lambda *a: (_ for _ in ()).throw(AssertionError))
+    monkeypatch.setattr(
+        review, "run_enabled_checks", lambda *a: (_ for _ in ()).throw(AssertionError)
+    )
     assert run_stop(stop_input(repo)).exit_code == 0
 
 
@@ -57,7 +59,7 @@ def test_tool_error_is_a_warning_not_a_finding(repo, monkeypatch):
     )
     outcome = run_stop(stop_input(repo))
     assert outcome.exit_code == 0
-    assert "ruff_limits failed, not blocking: ruff exited 2: boom" in outcome.stderr
+    assert "ruff_limits failed: ruff exited 2: boom (not blocking)" in outcome.stderr
 
 
 def test_config_error_does_not_block(repo):

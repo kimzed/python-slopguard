@@ -18,7 +18,7 @@ class FileLength:
             if count <= limit:
                 continue
             if allow_existing:
-                before = len(vcs.committed_content(ctx.project_dir, path).splitlines())
+                before = len(vcs.committed_content(ctx.project_dir, path, ctx.base).splitlines())
                 if count <= before:
                     continue
             message = f"file has {count} lines (> {limit}). Split the module by responsibility."

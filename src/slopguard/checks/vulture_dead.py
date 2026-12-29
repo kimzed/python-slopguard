@@ -1,5 +1,6 @@
 """Dead code across the project via vulture."""
 
+import os
 import re
 import subprocess
 import sys
@@ -10,6 +11,8 @@ from slopguard.report import Finding
 # e.g. "src/app.py:6: unused function 'helper' (60% confidence)"
 LINE = re.compile(r"^(.+?):(\d+): (.+) \((\d+)% confidence(?:, \d+ lines?)?\)$")
 DEAD_CODE_FOUND = 3
+# `[tool.vulture]` in pyproject.toml does not apply, or it could switch the check off.
+VULTURE = [sys.executable, "-m", "vulture", "--config", os.devnull]
 
 
 class VultureDead:
@@ -34,7 +37,7 @@ def _command(ctx: Context) -> list[str] | None:
     paths = [path for path in cfg["paths"] if (ctx.project_dir / path).exists()]
     if not paths:
         return None
-    command = [sys.executable, "-m", "vulture", *paths]
+    command = [*VULTURE, *paths]
     if (ctx.project_dir / cfg["whitelist"]).is_file():
         command.append(cfg["whitelist"])
     command += ["--min-confidence", str(cfg["min_confidence"])]

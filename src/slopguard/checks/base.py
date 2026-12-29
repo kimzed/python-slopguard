@@ -4,12 +4,12 @@ from collections import Counter
 from dataclasses import dataclass
 from fnmatch import fnmatch
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Any, NamedTuple, Protocol
 
 from slopguard.report import Finding
 
-# A violation is identified by its rule and the text of the flagged line, which
-# survives line shifts between the committed and current versions of a file.
+# A violation is identified by its rule and a text that survives line shifts between the
+# earlier and current versions of a file: the flagged line, or the name of the place.
 Key = tuple[str, str]
 
 
@@ -25,8 +25,15 @@ class MissingToolError(ToolError):
 class Context:
     project_dir: Path
     config: dict[str, Any]
-    # Relative paths of changed files, or None outside a git repo.
+    # Paths of changed files, relative to the project, or None outside a git repo.
     changed: list[str] | None
+    base: str = "HEAD"  # the commit, or tree, that they are compared with
+
+
+class Results(NamedTuple):
+    findings: list[Finding]
+    missing: list[str]  # tools that are not installed, if the user wants to know
+    failures: list[str]  # tools that did not work
 
 
 class Check(Protocol):
@@ -35,13 +42,34 @@ class Check(Protocol):
     def run(self, ctx: Context) -> list[Finding]: ...
 
 
+def run_checks(checks: list[Check], ctx: Context) -> Results:
+    results = Results([], [], [])
+    for check in checks:
+        try:
+            results.findings.extend(check.run(ctx))
+        except MissingToolError as exc:
+            policy = ctx.config["on_missing_tool"]
+            if policy == "error":
+                results.findings.append(Finding("-", 0, "missing-tool", str(exc)))
+            elif policy == "warn":
+                results.missing.append(f"{check.name} skipped: {exc}")
+        except ToolError as exc:
+            results.failures.append(f"{check.name} failed: {exc}")
+    return results
+
+
 def is_excluded(path: str, patterns: list[str]) -> bool:
     return any(fnmatch(path, pattern) for pattern in patterns)
 
 
 def edit_targets(ctx: Context) -> list[str]:
     """Changed Python files subject to the `[edit]` limits."""
-    patterns = ctx.config["exclude"] + ctx.config["edit"]["exclude"]
+    return changed_targets(ctx, "edit")
+
+
+def changed_targets(ctx: Context, section: str) -> list[str]:
+    """Changed Python files that a section of the config does not exclude."""
+    patterns = ctx.config["exclude"] + ctx.config[section]["exclude"]
     return [
         path
         for path in ctx.changed or []
