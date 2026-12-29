@@ -103,6 +103,7 @@ def test_init_and_doctor_say_which_settings_are_used(repo, monkeypatch, capsys):
 def test_init_whitelist_makes_existing_dead_code_pass(repo):
     copy_fixture("dead.py", repo, "src/app.py")
     commit_all(repo)
+    (repo / "slopguard.toml").write_text('[dead_code]\nreport_unused_code = "always"\n')
     (repo / "src" / "app.py").write_text((repo / "src" / "app.py").read_text() + "\n")
     assert run_stop(stop_input(repo)).exit_code == 2
     actions = init_project(repo)

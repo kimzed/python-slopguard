@@ -21,7 +21,7 @@ class Review(NamedTuple):
     compared: bool  # whether the earlier settings could be compared with these
 
 
-def review(project_dir: Path, base: str = "HEAD") -> Review:
+def review(project_dir: Path, base: str = "HEAD", *, at_stop: bool = True) -> Review:
     settings = settings_changes(project_dir, base)
     nothing = Review(
         settings=settings or [],
@@ -34,7 +34,7 @@ def review(project_dir: Path, base: str = "HEAD") -> Review:
         compared=settings is not None,
     )
     try:
-        config, _, note = load_settings(project_dir)
+        config, _, note = load_settings(project_dir, at_stop=at_stop)
     except ConfigError as exc:
         return nothing._replace(failures=[f"config error, checks skipped: {exc}"])
     notes = [note] if note else []

@@ -1,11 +1,13 @@
 import subprocess
 import sys
 
-from conftest import FIXTURES, copy_fixture, stop_input
+import pytest
+from conftest import FIXTURES, commit_all, copy_fixture, git, stop_input
 
 from slopguard.checks import vulture_dead
 from slopguard.checks.base import Context
 from slopguard.checks.vulture_dead import VultureDead, _parse
+from slopguard.cli import main
 from slopguard.config import load_config
 from slopguard.hooks import run_stop
 from slopguard.vcs import changed_files
@@ -82,8 +84,63 @@ def test_tool_error_is_not_a_finding(repo, monkeypatch):
     assert "dead_code failed: vulture exited 1: boom (not blocking)" in outcome.stderr
 
 
-def test_dead_code_blocks_stop(repo):
-    copy_fixture("dead.py", repo, "src/app.py")
-    outcome = run_stop(stop_input(repo))
-    assert outcome.exit_code == 2
-    assert "src/app.py:5: dead-code unused function 'unused_helper'" in outcome.stderr
+@pytest.fixture
+def stop_then_check(repo, monkeypatch, capsys):
+    """What a turn reports about a new `src/app.py`, and then CI once it is committed."""
+
+    def run_both(source, settings=""):
+        (repo / "slopguard.toml").write_text(
+            f"[duplication]\nenabled = false\n[dead_code]\n{settings}\n"
+        )
+        commit_all(repo)
+        git(repo, "branch", "start")
+        (repo / "src").mkdir()
+        (repo / "src/app.py").write_text(source)
+        at_stop = run_stop(stop_input(repo))
+        commit_all(repo)
+        monkeypatch.chdir(repo)
+        code = main(["check", "--base", "start"])
+        return (at_stop.exit_code, at_stop.stderr), (code, capsys.readouterr().out)
+
+    return run_both
+
+
+UNUSED = (FIXTURES / "dead.py").read_text()
+
+
+def test_new_unused_function_waits_for_the_merge(stop_then_check):
+    at_stop, in_ci = stop_then_check(UNUSED)
+    assert at_stop == (0, "")
+    assert in_ci[0] == 1
+    assert "src/app.py:5: dead-code unused function 'unused_helper'" in in_ci[1]
+
+
+def test_new_unused_function_at_every_turn(stop_then_check):
+    results = stop_then_check(UNUSED, 'report_unused_code = "always"')
+    assert [code for code, _ in results] == [2, 1]
+    for _, text in results:
+        assert "src/app.py:5: dead-code unused function 'unused_helper'" in text
+
+
+SURE = """import os
+
+
+def add(a: int, b: int) -> int:
+    return a
+    print(a)
+
+
+add(1, 2)
+"""
+
+
+@pytest.mark.parametrize(
+    ("settings", "has_import"),
+    [("", True), ("min_confidence = 0", True), ("min_confidence = 100", False)],
+)
+def test_what_is_wrong_right_away_never_waits(stop_then_check, settings, has_import):
+    results = stop_then_check(SURE, settings)
+    assert [code for code, _ in results] == [2, 1]
+    for _, text in results:
+        assert "unreachable code after 'return'" in text
+        assert ("unused import 'os'" in text) == has_import

@@ -72,7 +72,7 @@ def check_branch(project_dir: Path, ref: str) -> Outcome:
         base = fork_point(project_dir, ref)
     except CannotCompareError as exc:
         return Outcome(CANNOT_CHECK, f"slopguard: cannot check: {exc}")
-    found = review(project_dir, base)
+    found = review(project_dir, base, at_stop=False)
     notes = list(found.notes)
     if not found.compared:
         notes.append(f"the settings in {ref} are not valid, so they were not compared")
