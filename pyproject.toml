@@ -32,6 +32,9 @@ testpaths = ["tests"]
 [tool.slopguard]
 exclude = ["tests/fixtures/*"]
 
+[tool.slopguard.dead_code]
+report_unused_code = "always" # this repo has no CI that would report it later
+
 [tool.ruff]
 line-length = 100
 extend-exclude = ["tests/fixtures"]

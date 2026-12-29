@@ -97,6 +97,7 @@ RULES: dict[str, Rule] = {
     "dead_code.enabled": _turned_off,
     "dead_code.paths": _fewer_paths,
     "dead_code.min_confidence": _higher,
+    "dead_code.report_unused_code": _choice(*CHOICES["dead_code.report_unused_code"]),
     "dead_code.ignore_decorators": _more_patterns,
     "dead_code.ignore_names": _more_patterns,
     "duplication.enabled": _turned_off,

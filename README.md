@@ -6,7 +6,7 @@ A Claude Code Stop hook that keeps Claude from finishing a turn while the code c
 - **too long:** files over a line limit;
 - **type slop:** deeply nested annotations and wide tuples in signatures and type aliases;
 - **types that hide what is inside:** a plain `pd.DataFrame`, `np.ndarray` or `Any` in a signature, class field or type alias, or no type at all;
-- **dead code:** anywhere in the configured paths (vulture);
+- **dead code:** unused imports and arguments, and unreachable code, anywhere in the configured paths (vulture). Unused functions and classes are reported [in CI](#check-pull-requests-in-ci), not at every turn;
 - **copy-paste:** duplicated blocks that involve a changed file (PMD CPD);
 - **coupling:** files that import too many of the project's other files, import cycles, and functions or classes that depend on too many others (pyscn).
 
@@ -61,7 +61,7 @@ slopguard doctor   # checks ruff, vulture, pyscn, Java, and PMD versions
 slopguard config show
 ```
 
-**Recommended:** also run slopguard on your pull requests. Claude gets one attempt to fix a problem, so some can remain. See [Check pull requests in CI](#check-pull-requests-in-ci).
+**Recommended:** also run slopguard on your pull requests. Claude gets one attempt to fix a problem, so some can remain. And by default, unused functions are reported only there. See [Check pull requests in CI](#check-pull-requests-in-ci).
 
 `init` never overwrites anything: it keeps existing settings (`slopguard.toml`, or `[tool.slopguard]` in `pyproject.toml`), whitelist, and hooks.
 The generated `vulture_whitelist.py` exempts dead code that already exists, so only new dead code is reported.
@@ -101,7 +101,7 @@ The hook runs when Claude tries to finish a turn. "Changed files" are the files 
 
 ### Check pull requests in CI
 
-To keep slop out of your main branch, let GitHub run the same checks on every pull request. Save this as `.github/workflows/slopguard.yml`:
+To keep slop out of your main branch, let GitHub run the checks on every pull request. This also reports functions, classes and variables that nothing uses, which by default Claude is not told about (see [`report_unused_code`](#dead_code-vulture)). Save this as `.github/workflows/slopguard.yml`:
 
 ```yaml
 name: slopguard
@@ -240,14 +240,22 @@ In this list, write a type's full name: `"pandas.DataFrame"`, not `"pd.DataFrame
 
 Runs over the whole of `paths` (not only changed files), because code usually becomes dead when its last caller in *another* file is removed.
 
+When Claude builds something in steps, a new function is often not used yet. That is normal during the work, but before a merge everything should be connected. So by default:
+
+- **When Claude finishes a turn,** only what is wrong right away is reported: unused imports, unused arguments, and unreachable code.
+- **In CI,** with `slopguard check --base <ref>`, unused functions, classes, methods, and variables are reported too.
+
+**Without the CI check, nobody is told about unused functions by default.** If you don't [check pull requests in CI](#check-pull-requests-in-ci), set `report_unused_code = "always"`.
+
 | Key | Default | Meaning |
 |---|---|---|
 | `enabled` | `true` | Turns the check off. |
 | `paths` | `["src"]` | Directories or files to scan; missing ones are ignored. |
-| `min_confidence` | `60` | Vulture's minimum confidence (0–100). Vulture rates unused functions, classes, methods, and variables 60%, unused imports 90%, and unused arguments and unreachable code 100%, so the default reports all of them; raise it to report fewer, surer cases. |
+| `min_confidence` | `60` | Vulture's minimum confidence (0–100). Vulture rates unused functions, classes, methods, and variables 60%, unused imports 90%, and unused arguments and unreachable code 100%, so the default includes all of them; raise it to report fewer, surer cases. It applies at the end of a turn and in CI. |
+| `report_unused_code` | `"ci"` | When to report functions, classes, methods, and variables that nothing uses. `"ci"`: only in `slopguard check`. `"always"`: also each time Claude finishes a turn. |
 | `ignore_decorators` | `[]` | Decorator patterns whose functions are never reported, e.g. `["@app.route", "@pytest.fixture"]`. |
 | `ignore_names` | `[]` | Name patterns never reported, e.g. `["test_*", "visit_*"]`. |
-| `whitelist` | `"vulture_whitelist.py"` | Path of a file listing dead code that vulture should ignore. Dead code is checked across the whole project, so without this file, adding slopguard to an existing project would block Claude on dead code it never wrote. `slopguard init` creates the file for you, listing all dead code that exists at that moment: old dead code is tolerated, and only dead code added afterwards is reported. Edit it by hand: delete a line once you have removed that old code (so it is checked again), or add a line when vulture is wrong, e.g. a function only called by a framework. If the file does not exist, nothing is ignored. |
+| `whitelist` | `"vulture_whitelist.py"` | Path of a file listing dead code that vulture should ignore. Dead code is checked across the whole project, so without this file, adding slopguard to an existing project would report old dead code that Claude never wrote. `slopguard init` creates the file for you, listing all dead code that exists at that moment: old dead code is tolerated, and only dead code added afterwards is reported. Edit it by hand: delete a line once you have removed that old code (so it is checked again), or add a line when vulture is wrong, e.g. a function only called by a framework. If the file does not exist, nothing is ignored. |
 
 ### `[duplication]`: PMD CPD
 

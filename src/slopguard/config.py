@@ -38,6 +38,7 @@ DEFAULTS: dict[str, Any] = {
         "enabled": True,
         "paths": ["src"],
         "min_confidence": 60,
+        "report_unused_code": "ci",
         "ignore_decorators": [],
         "ignore_names": [],
         "whitelist": "vulture_whitelist.py",
@@ -85,6 +86,7 @@ NAME_TABLES = {
 CHOICES: dict[str, tuple[str, ...]] = {
     "on_missing_tool": ("warn", "skip", "error"),
     "edit.existing_violations": ("allow", "block"),
+    "dead_code.report_unused_code": ("ci", "always"),
     "coupling.existing_violations": ("allow", "block"),
     "types.existing_violations": ("allow", "block"),
 }
@@ -97,6 +99,10 @@ RANGES: dict[str, tuple[int, int]] = {
     "duplication.min_tokens": (1, 2**31 - 1),  # PMD
     "coupling.unstable_import_tolerance": (0, 1),
 }
+
+# Vulture is this sure of what is wrong right away, such as an unused import or unreachable code.
+# It gives 60 to a function, class or variable that nothing uses, or nothing uses yet.
+WRONG_RIGHT_AWAY = 90
 
 
 class ConfigError(Exception):
@@ -114,8 +120,13 @@ def load_config(project_dir: Path) -> dict[str, Any]:
     return load_settings(project_dir).config
 
 
-def load_settings(project_dir: Path, *, any_number: bool = False) -> Settings:
-    """`any_number` leaves out the check that the numbers are in their range."""
+def load_settings(
+    project_dir: Path, *, any_number: bool = False, at_stop: bool = False
+) -> Settings:
+    """`any_number` leaves out the check that the numbers are in their range.
+
+    `at_stop` gives the config as it applies at the end of a turn.
+    """
 
     def read(name: str) -> str | None:
         file = project_dir / name
@@ -129,7 +140,16 @@ def load_settings(project_dir: Path, *, any_number: bool = False) -> Settings:
     if problems:
         source = TABLE if settings.file == PYPROJECT else SETTINGS_FILE
         raise ConfigError(f"{source}: {'; '.join(problems)}")
-    return settings
+    return settings._replace(config=_at_stop(settings.config)) if at_stop else settings
+
+
+def _at_stop(config: dict) -> dict:
+    """Code that nothing uses yet can wait for the merge."""
+    dead_code = config["dead_code"]
+    if dead_code["report_unused_code"] == "always":
+        return config
+    confidence = max(dead_code["min_confidence"], WRONG_RIGHT_AWAY)
+    return config | {"dead_code": dead_code | {"min_confidence": confidence}}
 
 
 def out_of_range(config: dict) -> list[str]:

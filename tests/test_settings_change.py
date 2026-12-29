@@ -227,6 +227,7 @@ def test_another_whitelist(project):
 
 def test_vulture_settings_of_the_project_do_not_apply(project):
     copy_fixture("dead.py", project, "src/app.py")
+    write(project, {"slopguard.toml": OWN + '[dead_code]\nreport_unused_code = "always"\n'})
     write(project, {"pyproject.toml": "[tool.vulture]\nignore_names = ['*']\n"})
     assert "src/app.py:5: dead-code" in run_stop(stop_input(project)).stderr
     write(project, {"pyproject.toml": "[broken"})

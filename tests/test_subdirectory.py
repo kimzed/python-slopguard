@@ -116,6 +116,7 @@ def test_exclude_patterns_are_relative_to_the_project(project):
 
 def test_dead_code(project):
     copy_fixture("dead.py", project, "src/app.py")
+    write(project, {"slopguard.toml": '[dead_code]\nreport_unused_code = "always"\n'})
     outcome = stop(project)
     assert (outcome.exit_code, "src/app.py:5: dead-code" in outcome.stderr) == (2, True)
 

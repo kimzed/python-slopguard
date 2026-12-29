@@ -49,6 +49,7 @@ SCALARS = [
         for section in ("edit", "coupling", "types")
     ),
     ("dead_code.min_confidence", 60, 61),
+    ("dead_code.report_unused_code", "always", "ci"),
     ("duplication.min_tokens", 70, 71),
     ("duplication.min_occurrences", 2, 3),
     *((f"coupling.{key}", 5, 6) for key in DEFAULTS["coupling"] if key.startswith("max_")),
